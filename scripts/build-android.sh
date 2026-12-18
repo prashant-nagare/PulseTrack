@@ -19,7 +19,8 @@ if [ ! -d "src-tauri/gen/android" ]; then
   cargo tauri android init --ci
 fi
 
-echo "Applying shared PulseTrack icon for Android..."
+echo "Configuring Android Health Connect and shared PulseTrack icon..."
+python3 scripts/configure-android-health-connect.py
 cargo tauri icon src-tauri/icons/icon.png
 BG_XML="src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml"
 if [ -f "$BG_XML" ]; then

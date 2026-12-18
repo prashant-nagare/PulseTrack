@@ -1,4 +1,4 @@
-export const FALLBACK_VERSION = "0.3.0";
+export const FALLBACK_VERSION = "0.4.0";
 const REPO_URL = "https://github.com/prashant-nagare/PulseTrack";
 const LATEST_RELEASE_API = "https://api.github.com/repos/prashant-nagare/PulseTrack/releases/latest";
 const KEY_DONT_REMIND = "ht_update_dont_remind";

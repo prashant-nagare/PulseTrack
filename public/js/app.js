@@ -1,5 +1,11 @@
 import { api } from "./api.js";
 import {
+  getHealthConnectStatus,
+  hasHealthConnectBridge,
+  requestHealthConnectPermissions,
+  syncHealthConnect,
+} from "./health-connect.js";
+import {
   checkForUpdate,
   getCurrentVersion,
   isDontRemindEnabled,
@@ -56,7 +62,7 @@ function applyTheme(theme) {
   localStorage.setItem("ht_theme", theme);
   document.documentElement.setAttribute("data-theme", theme);
   const label = theme === "dark" ? "Theme: Dark" : "Theme: Light";
-  if ($("theme-toggle-btn")) $("theme-toggle-btn").textContent = label;
+  if ($("theme-toggle-label")) $("theme-toggle-label").textContent = label;
   reRenderCharts();
 }
 
@@ -64,8 +70,8 @@ function applyUnits(unitSystem) {
   state.unitSystem = unitSystem;
   localStorage.setItem("ht_units", unitSystem);
   const wUnit = weightUnit(unitSystem);
-  if ($("unit-toggle-btn")) {
-    $("unit-toggle-btn").textContent = isImperial(unitSystem) ? "Units: Imperial" : "Units: Metric";
+  if ($("unit-toggle-label")) {
+    $("unit-toggle-label").textContent = isImperial(unitSystem) ? "Units: Imperial" : "Units: Metric";
   }
   if ($("onb-unit-toggle")) {
     $("onb-unit-toggle").textContent = isImperial(unitSystem) ? "Imperial (lbs/ft)" : "Metric (kg/cm)";
@@ -135,24 +141,24 @@ function reRenderCharts() {
 }
 
 function updateSyncBadge() {
-  const btn = $("sync-status-btn");
+  const labelEl = $("sync-status-label");
   const local = api.isLocalMode();
-  if (btn) {
+  if (labelEl) {
     if (local) {
-      btn.textContent = "Local Storage";
+      labelEl.textContent = "Local Storage";
     } else {
       const pending = api.getPendingSyncCount();
       if (!navigator.onLine) {
-        btn.textContent = pending > 0 ? `Offline (${pending})` : "Offline";
+        labelEl.textContent = pending > 0 ? `Offline (${pending})` : "Offline";
       } else if (pending > 0) {
-        btn.textContent = `Sync (${pending})`;
+        labelEl.textContent = `Sync (${pending})`;
       } else {
-        btn.textContent = "Synced";
+        labelEl.textContent = "Synced";
       }
     }
   }
   const logoutText = local ? "Switch Mode" : "Sign Out";
-  if ($("logout-btn")) $("logout-btn").textContent = logoutText;
+  if ($("logout-label")) $("logout-label").textContent = logoutText;
   if ($("onb-logout-btn")) $("onb-logout-btn").textContent = logoutText;
 
   if ($("st-mode-badge")) {
@@ -235,6 +241,9 @@ async function enterAuthenticatedFlow() {
   await loadDashboard();
   showShell("app-shell");
   switchView("dashboard");
+  if (hasHealthConnectBridge() && localStorage.getItem("ht_hc_autosync") !== "false") {
+    runHealthConnectSync(true);
+  }
 }
 
 async function bootstrap() {
@@ -261,6 +270,7 @@ async function bootstrap() {
   }
 
   initUpdaterUi();
+  initHealthConnectUi();
   checkAndPromptUpdate(false);
 }
 
@@ -1199,5 +1209,75 @@ $("st-update-reminders")?.addEventListener("change", (e) => {
 });
 
 $("check-updates-btn")?.addEventListener("click", () => checkAndPromptUpdate(true));
+
+/* ==================== ANDROID HEALTH CONNECT ==================== */
+function initHealthConnectUi() {
+  const status = getHealthConnectStatus();
+  const available = status === "available";
+  const badge = $("hc-status-badge");
+  if (badge) {
+    const labels = {
+      available: "Available",
+      provider_update_required: "Update Health Connect",
+      unavailable: "Unavailable",
+      not_android: "Android Only",
+    };
+    badge.textContent = labels[status] || status;
+  }
+  $("hc-quick-sync-btn")?.classList.toggle("hidden", !available);
+  if ($("hc-permissions-btn")) $("hc-permissions-btn").disabled = !hasHealthConnectBridge();
+  if ($("hc-sync-btn")) $("hc-sync-btn").disabled = !available;
+  if ($("hc-autosync-toggle")) {
+    $("hc-autosync-toggle").checked = localStorage.getItem("ht_hc_autosync") !== "false";
+  }
+}
+
+async function runHealthConnectSync(silent = false) {
+  try {
+    const res = await syncHealthConnect(7);
+    await loadDashboard();
+    if (state.activeView === "logs") await loadLogs();
+    updateSyncBadge();
+    if (!silent) {
+      showToast(
+        res.totalSynced > 0
+          ? `Health Connect: synced ${res.syncedDays} day(s) & ${res.syncedSessions} workout(s)`
+          : "No new Health Connect activity found in the last 7 days"
+      );
+    }
+  } catch (err) {
+    if (err?.needsPermission && !silent) {
+      try {
+        const granted = await requestHealthConnectPermissions();
+        if (granted) {
+          await runHealthConnectSync(false);
+          return;
+        }
+      } catch (permErr) {
+        showToast(permErr.message || "Permission denied", true);
+        return;
+      }
+    }
+    if (!silent) {
+      showToast(err.message || "Health Connect sync failed", true);
+    }
+  }
+}
+
+$("hc-permissions-btn")?.addEventListener("click", async () => {
+  try {
+    const granted = await requestHealthConnectPermissions();
+    showToast(granted ? "Health Connect permissions granted" : "Some Health Connect permissions were declined", !granted);
+  } catch (err) {
+    showToast(err.message || "Could not open Health Connect permissions", true);
+  }
+});
+
+$("hc-sync-btn")?.addEventListener("click", () => runHealthConnectSync(false));
+$("hc-quick-sync-btn")?.addEventListener("click", () => runHealthConnectSync(false));
+$("hc-autosync-toggle")?.addEventListener("change", (e) => {
+  localStorage.setItem("ht_hc_autosync", e.target.checked ? "true" : "false");
+  showToast(e.target.checked ? "Health Connect auto-sync enabled" : "Health Connect auto-sync paused");
+});
 
 bootstrap();

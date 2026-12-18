@@ -75,9 +75,15 @@ jobs:
       - name: Install Tauri CLI v2
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Initialize, Apply Shared Icon, Build & Sign Android APK
+      - name: Initialize, Apply Shared Icon & Health Connect, Build & Sign Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cargo tauri android init --ci
+          python3 scripts/configure-android-health-connect.py
           cargo tauri icon src-tauri/icons/icon.png
           BG_XML="src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml"
           if [ -f "$BG_XML" ]; then
@@ -87,9 +93,21 @@ jobs:
           RAW_APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
           echo "Found built APK: $RAW_APK"
           mkdir -p dist
-          keytool -genkey -v -keystore /tmp/pulsetrack.keystore -storepass pulsetrack123 -keypass pulsetrack123 -alias pulsetrack -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PulseTrack,OU=App,O=PulseTrack,L=Local,ST=Local,C=US"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "Signing with persistent release keystore..."
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/pulsetrack.keystore
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_PASS="$ANDROID_KEY_PASSWORD"
+            KS_ALIAS="${ANDROID_KEY_ALIAS:-pulsetrack}"
+          else
+            echo "Signing with ephemeral keystore (secrets not set)..."
+            KS_PASS="pulsetrack123"
+            KEY_PASS="pulsetrack123"
+            KS_ALIAS="pulsetrack"
+            keytool -genkey -v -keystore /tmp/pulsetrack.keystore -storepass "$KS_PASS" -keypass "$KEY_PASS" -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PulseTrack,OU=App,O=PulseTrack,L=Local,ST=Local,C=US"
+          fi
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/pulsetrack.keystore --ks-pass pass:pulsetrack123 --key-pass pass:pulsetrack123 --out dist/PulseTrack-android-arm64.apk /tmp/aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/pulsetrack.keystore --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" --out dist/PulseTrack-android-arm64.apk /tmp/aligned.apk
           ls -lh dist/PulseTrack-android-arm64.apk
 
       - uses: actions/upload-artifact@v4

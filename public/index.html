@@ -298,9 +298,18 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-sm btn-full">Theme: Dark</button>
-        <button type="button" id="unit-toggle-btn" class="btn btn-ghost btn-sm btn-full">Units: Metric</button>
-        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm btn-full danger-text">Sign Out</button>
+        <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-sm btn-full">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="theme-toggle-label" class="btn-label">Theme: Dark</span>
+        </button>
+        <button type="button" id="unit-toggle-btn" class="btn btn-ghost btn-sm btn-full">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 6H3M21 6v5M17 6v3M13 6v5M9 6v3M5 6v5M3 18h18"/></svg>
+          <span id="unit-toggle-label" class="btn-label">Units: Metric</span>
+        </button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm btn-full danger-text">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span id="logout-label" class="btn-label">Sign Out</span>
+        </button>
       </div>
     </aside>
 
@@ -312,10 +321,25 @@
           <p id="view-subheading" class="muted small">Your real-time metabolic &amp; target overview</p>
         </div>
         <div class="topbar-actions">
-          <button type="button" id="sync-status-btn" class="btn btn-ghost btn-sm">Synced</button>
-          <button type="button" id="water-250-btn" class="btn btn-ghost btn-sm">+250ml Water</button>
-          <button type="button" id="quick-log-btn-top" class="btn btn-primary btn-sm">+ Log Entry</button>
-          <button type="button" id="mobile-theme-btn" class="btn btn-ghost btn-sm mobile-only" aria-label="Toggle theme">◐</button>
+          <button type="button" id="hc-quick-sync-btn" class="btn btn-ghost btn-sm hidden" title="Sync Android Health Connect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span>Health Sync</span>
+          </button>
+          <button type="button" id="sync-status-btn" class="btn btn-ghost btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg>
+            <span id="sync-status-label">Synced</span>
+          </button>
+          <button type="button" id="water-250-btn" class="btn btn-ghost btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span>+250ml Water</span>
+          </button>
+          <button type="button" id="quick-log-btn-top" class="btn btn-primary btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Log Entry</span>
+          </button>
+          <button type="button" id="mobile-theme-btn" class="btn btn-ghost btn-sm mobile-only" aria-label="Toggle theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
         </div>
       </header>
 
@@ -716,10 +740,28 @@
               <article class="card stack-md">
                 <div class="card-head" style="margin-bottom:0">
                   <div>
+                    <h3>Android Health Connect</h3>
+                    <p class="muted small">Import daily steps, active calories burned, and workouts from Health Connect.</p>
+                  </div>
+                  <span id="hc-status-badge" class="pill-badge">Android Only</span>
+                </div>
+                <label class="checkbox-row">
+                  <input id="hc-autosync-toggle" type="checkbox" checked />
+                  <span>Auto-sync last 7 days on Android launch</span>
+                </label>
+                <div class="btn-row">
+                  <button type="button" id="hc-permissions-btn" class="btn btn-ghost btn-sm">Grant Permissions</button>
+                  <button type="button" id="hc-sync-btn" class="btn btn-primary btn-sm">Sync Last 7 Days</button>
+                </div>
+              </article>
+
+              <article class="card stack-md">
+                <div class="card-head" style="margin-bottom:0">
+                  <div>
                     <h3>App Updates</h3>
                     <p class="muted small">Check GitHub Releases for newer Linux &amp; Android builds.</p>
                   </div>
-                  <span id="app-version-badge" class="pill-badge">v0.3.0</span>
+                  <span id="app-version-badge" class="pill-badge">v0.4.0</span>
                 </div>
                 <label class="checkbox-row">
                   <input id="st-update-reminders" type="checkbox" checked />
@@ -738,16 +780,22 @@
     <!-- Mobile Bottom Navigation -->
     <nav class="mobile-nav" aria-label="Mobile Navigation">
       <button type="button" class="mob-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         <span>Dashboard</span>
       </button>
       <button type="button" class="mob-item" data-view="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
         <span>Logs</span>
       </button>
-      <button type="button" class="mob-fab" id="quick-log-btn-mobile" aria-label="Quick Log">+</button>
+      <button type="button" class="mob-fab" id="quick-log-btn-mobile" aria-label="Quick Log">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
       <button type="button" class="mob-item" data-view="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
         <span>Trends</span>
       </button>
       <button type="button" class="mob-item" data-view="goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
         <span>Goals</span>
       </button>
     </nav>

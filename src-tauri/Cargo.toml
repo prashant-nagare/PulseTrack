@@ -1,6 +1,6 @@
 [package]
 name = "pulsetrack-app"
-version = "0.3.0"
+version = "0.4.0"
 description = "PulseTrack — Private Health, Weight & Calorie Deficit Tracker"
 authors = ["Prashant Nagare"]
 edition = "2021"
