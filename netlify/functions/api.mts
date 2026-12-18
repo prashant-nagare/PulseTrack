@@ -150,12 +150,55 @@ async function writeLogsNdjson(context: Context, ndjson: string, keySecret: stri
   await store.set("logs.ndjson", payload);
 }
 
-async function requireAuth(context: Context) {
+const ALLOWED_NATIVE_ORIGINS = new Set([
+  "tauri://localhost",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+  "http://localhost:1420",
+]);
+
+function getAllowedOrigin(req: Request): string | null {
+  const origin = req.headers.get("origin");
+  if (!origin) return null;
+  if (ALLOWED_NATIVE_ORIGINS.has(origin)) return origin;
+  const extra = (Netlify.env.get("ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin) ? origin : null;
+}
+
+function withCors(res: Response, req: Request): Response {
+  const allowed = getAllowedOrigin(req);
+  if (!allowed) return res;
+  const headers = new Headers(res.headers);
+  headers.set("access-control-allow-origin", allowed);
+  headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
+  headers.set("access-control-allow-headers", "Content-Type, Authorization, X-Client-Mode");
+  headers.set("vary", "Origin");
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
+
+function extractToken(req: Request, context: Context): string | null {
+  const cookieToken = context.cookies.get(SESSION_COOKIE);
+  if (cookieToken) return cookieToken;
+  const authHdr = req.headers.get("authorization") ?? "";
+  if (authHdr.toLowerCase().startsWith("bearer ")) {
+    return authHdr.slice(7).trim() || null;
+  }
+  return null;
+}
+
+async function requireAuth(req: Request, context: Context) {
   const env = getAuthEnv();
   if (!env.configured) {
     return { ok: false as const, resp: jsonResponse({ error: "Server authentication env vars not configured" }, 503) };
   }
-  const token = context.cookies.get(SESSION_COOKIE);
+  const token = extractToken(req, context);
   if (!token) {
     return { ok: false as const, resp: jsonResponse({ error: "Authentication required" }, 401) };
   }
@@ -182,6 +225,14 @@ function checkRateLimit(ip: string): number | null {
 }
 
 export default async (req: Request, context: Context) => {
+  if (req.method.toUpperCase() === "OPTIONS") {
+    return withCors(new Response(null, { status: 204 }), req);
+  }
+  const resp = await handleRequest(req, context);
+  return withCors(resp, req);
+};
+
+async function handleRequest(req: Request, context: Context): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname;
   const method = req.method.toUpperCase();
@@ -193,7 +244,7 @@ export default async (req: Request, context: Context) => {
 
     if (path === "/api/auth/status" && method === "GET") {
       const env = getAuthEnv();
-      const token = context.cookies.get(SESSION_COOKIE);
+      const token = extractToken(req, context);
       const claims =
         env.configured && token
           ? await callWasm<{ sub: string; exp: number } | null>("verify_session", {
@@ -261,11 +312,16 @@ export default async (req: Request, context: Context) => {
       });
 
       const hasProfile = (await readProfile(context, env.dataEncKey)) !== null;
-      return jsonResponse({
+      const isNative = (req.headers.get("x-client-mode") ?? "").trim().toLowerCase() === "native";
+      const payload: Record<string, unknown> = {
         authenticated: true,
         username: env.username,
         has_profile: hasProfile,
-      });
+      };
+      if (isNative) {
+        payload.token = token;
+      }
+      return jsonResponse(payload);
     }
 
     if (path === "/api/auth/logout" && method === "POST") {
@@ -274,7 +330,7 @@ export default async (req: Request, context: Context) => {
     }
 
     // All endpoints below require authentication
-    const auth = await requireAuth(context);
+    const auth = await requireAuth(req, context);
     if (!auth.ok) return auth.resp;
     const { dataEncKey } = auth.env;
 
@@ -513,13 +569,86 @@ export default async (req: Request, context: Context) => {
       return jsonResponse({ imported_count: importedCount, total_logs: totalLogs.length });
     }
 
+    if (path === "/api/sync" && method === "POST") {
+      const body = (await req.json()) as {
+        upserts?: Array<Record<string, unknown>>;
+        deletes?: string[];
+        today?: string;
+      };
+      let currentNdjson = await readLogsNdjson(context, dataEncKey);
+      const existingLogs = await callWasm<Array<Record<string, unknown>>>("parse_ndjson", {
+        text: currentNdjson,
+      });
+      const existingMap = new Map<string, string>();
+      for (const item of existingLogs) {
+        if (item.id && item.timestamp) {
+          existingMap.set(String(item.id), String(item.timestamp));
+        }
+      }
+
+      let syncedUpserts = 0;
+      for (const entry of body.upserts ?? []) {
+        if (!entry.id || String(entry.id).trim() === "") {
+          entry.id = crypto.randomUUID();
+        }
+        if (!entry.timestamp || String(entry.timestamp).trim() === "") {
+          entry.timestamp = new Date().toISOString();
+        }
+        const prevTs = existingMap.get(String(entry.id));
+        if (prevTs && prevTs > String(entry.timestamp)) {
+          continue;
+        }
+        try {
+          currentNdjson = await callWasm<string>("upsert_log", {
+            logs_ndjson: currentNdjson,
+            entry,
+          });
+          syncedUpserts += 1;
+        } catch {
+          // Skip invalid entry
+        }
+      }
+
+      let syncedDeletes = 0;
+      for (const delId of body.deletes ?? []) {
+        const res = await callWasm<{ deleted: boolean; logs_ndjson: string }>("delete_log", {
+          logs_ndjson: currentNdjson,
+          id: delId,
+        });
+        if (res.deleted) {
+          currentNdjson = res.logs_ndjson;
+          syncedDeletes += 1;
+        }
+      }
+
+      await writeLogsNdjson(context, currentNdjson, dataEncKey);
+      const profile = await readProfile(context, dataEncKey);
+      const today = body.today?.trim() || new Date().toISOString().slice(0, 10);
+      const dashboard = profile
+        ? await callWasm("dashboard", { profile, logs_ndjson: currentNdjson, today })
+        : null;
+      const logs = await callWasm<Array<Record<string, unknown>>>("parse_ndjson", {
+        text: currentNdjson,
+      });
+      logs.reverse();
+
+      return jsonResponse({
+        synced_upserts: syncedUpserts,
+        synced_deletes: syncedDeletes,
+        total_logs: logs.length,
+        profile,
+        dashboard,
+        logs,
+      });
+    }
+
     return jsonResponse({ error: "Not found" }, 404);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Internal server error";
     const status = message.startsWith("Invalid") || message.includes("must be") || message.includes("requires") ? 400 : 500;
     return jsonResponse({ error: message }, status);
   }
-};
+}
 
 export const config: Config = {
   path: ["/api/*"],

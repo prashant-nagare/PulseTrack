@@ -1,6 +1,6 @@
 use crate::auth::{
-    build_session_cookie, clear_session_cookie, extract_session, set_cookie_headers, AuthConfig,
-    RateLimiter,
+    build_session_cookie, clear_session_cookie, extract_session, set_cookie_headers,
+    sign_native_token, AuthConfig, RateLimiter,
 };
 use crate::store::TextStore;
 use axum::extract::{ConnectInfo, Path, Query, State};
@@ -64,6 +64,7 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/logs/{id}", put(put_log).delete(delete_log_handler))
         .route("/api/export", get(export_data))
         .route("/api/import", post(import_data))
+        .route("/api/sync", post(sync_data))
         .with_state(state)
 }
 
@@ -151,14 +152,24 @@ async fn auth_login(
         .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?
         .is_some();
 
-    let mut resp = json_no_store(
-        StatusCode::OK,
-        json!({
-            "authenticated": true,
-            "username": state.auth.username,
-            "has_profile": has_profile
-        }),
-    );
+    let is_native = headers
+        .get("x-client-mode")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().eq_ignore_ascii_case("native"))
+        .unwrap_or(false);
+
+    let mut body = json!({
+        "authenticated": true,
+        "username": state.auth.username,
+        "has_profile": has_profile
+    });
+    if is_native {
+        let token = sign_native_token(&state.auth, req.remember_me)
+            .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        body["token"] = json!(token);
+    }
+
+    let mut resp = json_no_store(StatusCode::OK, body);
     for (k, v) in set_cookie_headers(cookie) {
         if let Some(name) = k {
             resp.headers_mut().insert(name, v);
@@ -586,5 +597,92 @@ async fn import_data(
     Ok(json_no_store(
         StatusCode::OK,
         json!({ "imported_count": imported_count, "total_logs": logs.len() }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct SyncReq {
+    #[serde(default)]
+    upserts: Vec<LogEntry>,
+    #[serde(default)]
+    deletes: Vec<String>,
+    today: Option<String>,
+}
+
+async fn sync_data(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<SyncReq>,
+) -> ApiResult {
+    require_auth(&headers, &state)?;
+    let mut logs = state
+        .store
+        .read_logs()
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let mut synced_upserts = 0usize;
+    for mut entry in req.upserts {
+        if entry.id.trim().is_empty() {
+            entry.id = Uuid::new_v4().to_string();
+        }
+        if entry.timestamp.trim().is_empty() {
+            entry.timestamp = Utc::now().to_rfc3339();
+        }
+        if validate_log_entry(&entry).is_err() {
+            continue;
+        }
+        if let Some(existing) = logs.iter().find(|x| x.id == entry.id) {
+            if existing.timestamp > entry.timestamp {
+                continue;
+            }
+        }
+        upsert_log(&mut logs, entry).map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?;
+        synced_upserts += 1;
+    }
+
+    let mut synced_deletes = 0usize;
+    for del_id in req.deletes {
+        if delete_log(&mut logs, &del_id) {
+            synced_deletes += 1;
+        }
+    }
+
+    state
+        .store
+        .write_logs(&logs)
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let profile = state
+        .store
+        .read_profile()
+        .await
+        .map_err(|e| err_resp(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let today = req
+        .today
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| Utc::now().format("%Y-%m-%d").to_string());
+    let dashboard = match &profile {
+        Some(p) => Some(
+            compute_dashboard(p, &logs, &today)
+                .map_err(|e| err_resp(StatusCode::BAD_REQUEST, e))?,
+        ),
+        None => None,
+    };
+
+    let mut rev_logs = logs;
+    rev_logs.reverse();
+
+    Ok(json_no_store(
+        StatusCode::OK,
+        json!({
+            "synced_upserts": synced_upserts,
+            "synced_deletes": synced_deletes,
+            "total_logs": rev_logs.len(),
+            "profile": profile,
+            "dashboard": dashboard,
+            "logs": rev_logs
+        }),
     ))
 }

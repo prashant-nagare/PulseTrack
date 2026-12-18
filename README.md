@@ -147,6 +147,28 @@ Click **Deploy to Netlify** above (or connect your forked/cloned repo in the Net
 
 ---
 
+## 3. Native Linux & Android Apps (Tauri v2)
+
+PulseTrack ships with a **Tauri v2** native wrapper (`src-tauri/`) that embeds the UI and vendored Apache ECharts offline while syncing encrypted health logs directly with your Netlify backend (`https://mypulsetrack.netlify.app` by default, editable at login or in **Goals & Data**). Includes an offline mutation queue (`POST /api/sync`) so logs recorded offline automatically merge when back online.
+
+### Option A: Build Automatically on GitHub Actions (Zero Local SDKs)
+Trigger the **`Build Native Apps (Linux & Android)`** workflow in the GitHub **Actions** tab (or push a tag like `v0.1.0`) to download ready-to-install:
+- Linux `.AppImage`, `.deb`, and `.rpm` packages
+- Android `.apk`
+
+### Option B: Build Locally (Fedora Linux & Android)
+```bash
+# Linux (Fedora) — installs WebKitGTK/GTK3 devel headers + Tauri CLI and builds AppImage/RPM/DEB
+./scripts/setup-linux-fedora.sh
+./scripts/build-linux.sh
+
+# Android — installs Android SDK/NDK into ~/Android/Sdk + Rust targets and builds APK
+./scripts/setup-android-sdk.sh
+./scripts/build-android.sh
+```
+
+---
+
 ## Project Structure
 
 ```text
@@ -154,11 +176,12 @@ PulseTrack/
 ├── crates/
 │   ├── health-core/        # Shared Rust domain, BMR/TDEE/deficit math, crypto, NDJSON & WASM ABI
 │   └── server/             # Native Rust Axum server + `init-auth` CLI helper
-├── public/                 # Responsive multi-device UI, CSS themes, Apache ECharts & PWA manifest
+├── public/                 # Responsive UI, CSS themes, vendored Apache ECharts & PWA manifest
+├── src-tauri/              # Tauri v2 native Linux & Android project
 ├── netlify/functions/
 │   ├── api.mts             # Serverless TypeScript bridge calling health_core.wasm + Netlify Blobs
 │   └── wasm/               # Pre-compiled 401 KB release health_core.wasm
 ├── docs/                   # Banner SVG & showcase screenshots
-├── scripts/build-wasm.sh   # Rebuilds release wasm32-unknown-unknown binary
+├── scripts/                # WASM, Linux & Android setup/build scripts
 └── netlify.toml            # Netlify build, headers, WASM bundling & SPA redirects
 ```

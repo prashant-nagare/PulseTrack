@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/health-core", "crates/server"]
+exclude = ["src-tauri"]
 resolver = "2"
 
 [profile.release]

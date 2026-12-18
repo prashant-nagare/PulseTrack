@@ -127,9 +127,57 @@ function reRenderCharts() {
   }
 }
 
+function updateSyncBadge() {
+  const btn = $("sync-status-btn");
+  if (!btn) return;
+  const pending = api.getPendingSyncCount();
+  if (!navigator.onLine) {
+    btn.textContent = pending > 0 ? `Offline (${pending})` : "Offline";
+  } else if (pending > 0) {
+    btn.textContent = `Sync (${pending})`;
+  } else {
+    btn.textContent = "Synced";
+  }
+}
+
+async function runSync(silent = false) {
+  try {
+    updateSyncBadge();
+    const res = await api.syncOfflineQueue(todayLocalDate());
+    if (res?.profile && res?.dashboard) {
+      state.profile = res.profile;
+      state.dashboard = res.dashboard;
+      renderDashboard();
+      populateSettingsForm();
+    }
+    if (state.activeView === "logs" && Array.isArray(res?.logs)) {
+      await loadLogs();
+    }
+    updateSyncBadge();
+    if (!silent) {
+      const n = (res?.synced_upserts || 0) + (res?.synced_deletes || 0);
+      showToast(n > 0 ? `Synced ${n} pending change(s) with cloud` : "Cloud data is up to date");
+    }
+  } catch (err) {
+    updateSyncBadge();
+    if (!silent) showToast(err.message || "Sync failed", true);
+  }
+}
+
 async function bootstrap() {
   applyTheme(state.theme);
   applyUnits(state.unitSystem);
+
+  if (api.isNativeApp()) {
+    $("native-server-wrap")?.classList.remove("hidden");
+  }
+  if ($("login-server-url")) {
+    $("login-server-url").value = api.getApiBase() || "https://mypulsetrack.netlify.app";
+  }
+  if ($("st-server-url")) {
+    $("st-server-url").value = api.getApiBase() || window.location.origin;
+  }
+  updateSyncBadge();
 
   try {
     const status = await api.authStatus();
@@ -153,6 +201,9 @@ async function bootstrap() {
       return;
     }
 
+    if (api.getPendingSyncCount() > 0 && navigator.onLine) {
+      await runSync(true);
+    }
     await loadDashboard();
     showShell("app-shell");
     switchView("dashboard");
@@ -174,6 +225,9 @@ $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("login-error").classList.add("hidden");
   $("login-submit").disabled = true;
+  if (api.isNativeApp() && $("login-server-url")) {
+    api.setApiBase($("login-server-url").value);
+  }
   try {
     const res = await api.login(
       $("login-username").value.trim(),
@@ -597,15 +651,20 @@ logDialog.addEventListener("click", (e) => {
 
 $("water-250-btn").addEventListener("click", async () => {
   try {
-    await api.createLog({
+    const res = await api.createLog({
       date: todayLocalDate(),
       category: "water",
       water_ml: 250,
       note: "Quick hydration",
     });
-    await loadDashboard();
-    if (state.activeView === "logs") await loadLogs();
-    showToast("+250ml water logged");
+    updateSyncBadge();
+    if (!res?.offline) {
+      await loadDashboard();
+      if (state.activeView === "logs") await loadLogs();
+      showToast("+250ml water logged");
+    } else {
+      showToast("+250ml water queued offline");
+    }
   } catch (err) {
     showToast(err.message, true);
   }
@@ -664,16 +723,20 @@ $("log-form").addEventListener("submit", async (e) => {
   }
 
   try {
+    let res;
     if (entry.id) {
-      await api.updateLog(entry.id, entry);
-      showToast("Entry updated");
+      res = await api.updateLog(entry.id, entry);
+      showToast(res?.offline ? "Update queued offline" : "Entry updated");
     } else {
-      await api.createLog(entry);
-      showToast("Entry saved");
+      res = await api.createLog(entry);
+      showToast(res?.offline ? "Entry queued offline" : "Entry saved");
     }
+    updateSyncBadge();
     logDialog.close();
-    await loadDashboard();
-    if (state.activeView === "logs") await loadLogs();
+    if (!res?.offline) {
+      await loadDashboard();
+      if (state.activeView === "logs") await loadLogs();
+    }
   } catch (err) {
     $("log-form-error").textContent = err.message;
     $("log-form-error").classList.remove("hidden");
@@ -924,6 +987,32 @@ async function handleImport(mode) {
 
 $("import-merge-btn").addEventListener("click", () => handleImport("merge"));
 $("import-replace-btn").addEventListener("click", () => handleImport("replace"));
+
+$("sync-status-btn")?.addEventListener("click", () => runSync(false));
+$("manual-sync-btn")?.addEventListener("click", () => runSync(false));
+$("save-server-url-btn")?.addEventListener("click", () => {
+  const val = $("st-server-url").value.trim();
+  const saved = api.setApiBase(val);
+  showToast(`Sync server set to ${saved || window.location.origin}`);
+});
+
+document.querySelectorAll("[data-export]").forEach((btn) =>
+  btn.addEventListener("click", async () => {
+    try {
+      await api.downloadExport(btn.dataset.export);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  })
+);
+
+window.addEventListener("online", () => {
+  updateSyncBadge();
+  if (!$("app-shell").classList.contains("hidden")) {
+    runSync(true);
+  }
+});
+window.addEventListener("offline", updateSyncBadge);
 
 /* ==================== NAV, THEME & UNITS ==================== */
 document.querySelectorAll(".nav-item, .mob-item").forEach((btn) =>

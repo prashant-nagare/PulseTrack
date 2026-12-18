@@ -9,7 +9,7 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" defer></script>
+  <script src="/vendor/echarts.min.js" defer></script>
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -40,6 +40,10 @@
       </div>
 
       <form id="login-form" class="stack-md" autocomplete="on">
+        <div id="native-server-wrap" class="field hidden">
+          <label for="login-server-url">Cloud Sync Server (Netlify URL)</label>
+          <input id="login-server-url" type="url" placeholder="https://mypulsetrack.netlify.app" />
+        </div>
         <div class="field">
           <label for="login-username">Username</label>
           <input id="login-username" name="username" type="text" autocomplete="username" required placeholder="admin" />
@@ -293,6 +297,7 @@
           <p id="view-subheading" class="muted small">Your real-time metabolic &amp; target overview</p>
         </div>
         <div class="topbar-actions">
+          <button type="button" id="sync-status-btn" class="btn btn-ghost btn-sm">Synced</button>
           <button type="button" id="water-250-btn" class="btn btn-ghost btn-sm">+250ml Water</button>
           <button type="button" id="quick-log-btn-top" class="btn btn-primary btn-sm">+ Log Entry</button>
           <button type="button" id="mobile-theme-btn" class="btn btn-ghost btn-sm mobile-only" aria-label="Toggle theme">◐</button>
@@ -651,12 +656,25 @@
 
             <div class="stack-md">
               <article class="card stack-md">
+                <h3>Cloud Sync Server</h3>
+                <p class="muted small">Native Linux &amp; Android apps sync encrypted logs with your Netlify instance.</p>
+                <div class="field">
+                  <label for="st-server-url">Netlify URL</label>
+                  <input id="st-server-url" type="url" placeholder="https://mypulsetrack.netlify.app" />
+                </div>
+                <div class="btn-row">
+                  <button type="button" id="save-server-url-btn" class="btn btn-ghost btn-sm">Save Server URL</button>
+                  <button type="button" id="manual-sync-btn" class="btn btn-primary btn-sm">Sync Now</button>
+                </div>
+              </article>
+
+              <article class="card stack-md">
                 <h3>Text Data Backup &amp; Export</h3>
                 <p class="muted small">All logs are stored in plain NDJSON / JSON text format (encrypted at rest when configured) with zero database.</p>
                 <div class="btn-row">
-                  <a href="/api/export?format=ndjson" class="btn btn-ghost">Download .ndjson</a>
-                  <a href="/api/export?format=json" class="btn btn-ghost">Download .json</a>
-                  <a href="/api/export?format=csv" class="btn btn-ghost">Download .csv</a>
+                  <button type="button" data-export="ndjson" class="btn btn-ghost">Download .ndjson</button>
+                  <button type="button" data-export="json" class="btn btn-ghost">Download .json</button>
+                  <button type="button" data-export="csv" class="btn btn-ghost">Download .csv</button>
                 </div>
               </article>
 

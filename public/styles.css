@@ -167,7 +167,7 @@ h3 { font-size: 1.05rem; letter-spacing: -0.01em; }
   color: var(--text-muted);
 }
 
-input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], select {
+input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="search"], input[type="url"], select {
   width: 100%;
   min-height: 42px;
   padding: 0.55rem 0.75rem;

@@ -1,4 +1,4 @@
-use axum::http::header::{COOKIE, SET_COOKIE};
+use axum::http::header::{AUTHORIZATION, COOKIE, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue};
 use chrono::Utc;
 use health_core::crypto::{sign_session_token, verify_session_token, SessionClaims};
@@ -74,17 +74,40 @@ pub fn extract_session(headers: &HeaderMap, auth: &AuthConfig) -> Option<Session
     if !auth.is_configured() {
         return None;
     }
-    let cookie_header = headers.get(COOKIE)?.to_str().ok()?;
-    for part in cookie_header.split(';') {
-        let trimmed = part.trim();
-        if let Some((name, val)) = trimmed.split_once('=') {
-            if name.trim() == SESSION_COOKIE {
-                let now = Utc::now().timestamp();
-                return verify_session_token(val.trim(), &auth.session_secret, now);
+    let now = Utc::now().timestamp();
+    if let Some(cookie_header) = headers.get(COOKIE).and_then(|v| v.to_str().ok()) {
+        for part in cookie_header.split(';') {
+            let trimmed = part.trim();
+            if let Some((name, val)) = trimmed.split_once('=') {
+                if name.trim() == SESSION_COOKIE {
+                    if let Some(claims) =
+                        verify_session_token(val.trim(), &auth.session_secret, now)
+                    {
+                        return Some(claims);
+                    }
+                }
             }
         }
     }
+    if let Some(auth_hdr) = headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()) {
+        if let Some(token) = auth_hdr
+            .strip_prefix("Bearer ")
+            .or_else(|| auth_hdr.strip_prefix("bearer "))
+        {
+            return verify_session_token(token.trim(), &auth.session_secret, now);
+        }
+    }
     None
+}
+
+pub fn sign_native_token(auth: &AuthConfig, remember_me: bool) -> Result<String, String> {
+    let ttl_secs = if remember_me {
+        30 * 24 * 3600
+    } else {
+        24 * 3600
+    };
+    let exp = Utc::now().timestamp() + ttl_secs;
+    sign_session_token(&auth.username, exp, &auth.session_secret)
 }
 
 pub fn build_session_cookie(auth: &AuthConfig, remember_me: bool) -> Result<HeaderValue, String> {

@@ -3,7 +3,14 @@ mod routes;
 mod store;
 
 use auth::{AuthConfig, RateLimiter};
-use axum::http::HeaderValue;
+use axum::extract::Request;
+use axum::http::header::{
+    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
+    ORIGIN, VARY,
+};
+use axum::http::{HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use health_core::crypto::{hash_password, DEFAULT_PBKDF2_ITERATIONS};
 use rand::RngCore;
 use routes::{api_router, AppState};
@@ -104,6 +111,76 @@ fn run_init_auth(args: &[String]) {
     println!("DATA_ENCRYPTION_KEY={enc_key}");
 }
 
+fn is_allowed_native_origin(origin: &str) -> bool {
+    const DEFAULT_ORIGINS: &[&str] = &[
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+        "http://localhost:1420",
+    ];
+    if DEFAULT_ORIGINS.contains(&origin) {
+        return true;
+    }
+    if let Ok(extra) = env::var("ALLOWED_ORIGINS") {
+        return extra
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .any(|allowed| allowed == origin);
+    }
+    false
+}
+
+async fn native_cors_middleware(req: Request, next: Next) -> Response {
+    let origin = req
+        .headers()
+        .get(ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let allowed = origin
+        .as_deref()
+        .filter(|o| is_allowed_native_origin(o))
+        .map(str::to_string);
+
+    if req.method() == Method::OPTIONS {
+        let mut resp = StatusCode::NO_CONTENT.into_response();
+        if let Some(ref orig) = allowed {
+            if let Ok(hv) = HeaderValue::from_str(orig) {
+                resp.headers_mut().insert(ACCESS_CONTROL_ALLOW_ORIGIN, hv);
+                resp.headers_mut().insert(
+                    ACCESS_CONTROL_ALLOW_METHODS,
+                    HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+                );
+                resp.headers_mut().insert(
+                    ACCESS_CONTROL_ALLOW_HEADERS,
+                    HeaderValue::from_static("Content-Type, Authorization, X-Client-Mode"),
+                );
+                resp.headers_mut()
+                    .insert(VARY, HeaderValue::from_static("Origin"));
+            }
+        }
+        return resp;
+    }
+
+    let mut resp = next.run(req).await;
+    if let Some(ref orig) = allowed {
+        if let Ok(hv) = HeaderValue::from_str(orig) {
+            resp.headers_mut().insert(ACCESS_CONTROL_ALLOW_ORIGIN, hv);
+            resp.headers_mut().insert(
+                ACCESS_CONTROL_ALLOW_METHODS,
+                HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+            );
+            resp.headers_mut().insert(
+                ACCESS_CONTROL_ALLOW_HEADERS,
+                HeaderValue::from_static("Content-Type, Authorization, X-Client-Mode"),
+            );
+            resp.headers_mut()
+                .insert(VARY, HeaderValue::from_static("Origin"));
+        }
+    }
+    resp
+}
+
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
@@ -156,6 +233,7 @@ async fn main() {
 
     let app = api_router(state)
         .fallback_service(static_service)
+        .layer(middleware::from_fn(native_cors_middleware))
         .layer(RequestBodyLimitLayer::new(4 * 1024 * 1024))
         .layer(SetResponseHeaderLayer::if_not_present(
             axum::http::header::X_CONTENT_TYPE_OPTIONS,
