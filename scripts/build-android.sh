@@ -19,6 +19,13 @@ if [ ! -d "src-tauri/gen/android" ]; then
   cargo tauri android init --ci
 fi
 
+echo "Applying shared PulseTrack icon for Android..."
+cargo tauri icon src-tauri/icons/icon.png
+BG_XML="src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml"
+if [ -f "$BG_XML" ]; then
+  sed -i 's/#[0-9A-Fa-f]\{6,8\}/#14b8a6/g' "$BG_XML"
+fi
+
 echo "Building Android APK (aarch64)..."
 cargo tauri android build --apk --target aarch64
 

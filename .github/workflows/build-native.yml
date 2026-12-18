@@ -31,8 +31,10 @@ jobs:
       - name: Install Tauri CLI v2
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Build Linux bundles (.AppImage, .deb, .rpm)
-        run: cargo tauri build
+      - name: Generate shared PulseTrack icons & build Linux bundles (.AppImage, .deb, .rpm)
+        run: |
+          cargo tauri icon src-tauri/icons/icon.png
+          cargo tauri build
 
       - uses: actions/upload-artifact@v4
         with:
@@ -73,9 +75,14 @@ jobs:
       - name: Install Tauri CLI v2
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Initialize, Build & Sign Android APK
+      - name: Initialize, Apply Shared Icon, Build & Sign Android APK
         run: |
           cargo tauri android init --ci
+          cargo tauri icon src-tauri/icons/icon.png
+          BG_XML="src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml"
+          if [ -f "$BG_XML" ]; then
+            sed -i 's/#[0-9A-Fa-f]\{6,8\}/#14b8a6/g' "$BG_XML"
+          fi
           cargo tauri android build --apk --target aarch64
           RAW_APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
           echo "Found built APK: $RAW_APK"

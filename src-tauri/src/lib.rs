@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
 
 fn resolve_local_file(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     match name {
@@ -34,10 +35,31 @@ fn local_store_write(app: tauri::AppHandle, name: String, content: String) -> Re
     Ok(())
 }
 
+#[tauri::command]
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+fn open_release_url(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/prashant-nagare/PulseTrack/") {
+        return Err("Invalid release URL".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("Failed to open URL: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![local_store_read, local_store_write])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            local_store_read,
+            local_store_write,
+            get_app_version,
+            open_release_url
+        ])
         .run(tauri::generate_context!())
         .expect("error while running PulseTrack");
 }

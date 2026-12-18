@@ -1,5 +1,12 @@
 import { api } from "./api.js";
 import {
+  checkForUpdate,
+  getCurrentVersion,
+  isDontRemindEnabled,
+  openReleaseUrl,
+  setDontRemind,
+} from "./updater.js";
+import {
   renderCalorieChart,
   renderHeatmapChart,
   renderLifestyleChart,
@@ -252,6 +259,9 @@ async function bootstrap() {
     showShell("login-view");
     showToast(err.message || "Connection error", true);
   }
+
+  initUpdaterUi();
+  checkAndPromptUpdate(false);
 }
 
 /* ==================== LOGIN ==================== */
@@ -1116,5 +1126,78 @@ document.addEventListener("keydown", (e) => {
     openLogModal("weight");
   }
 });
+
+const updateDialog = $("update-dialog");
+let pendingUpdateUrl = "";
+
+async function initUpdaterUi() {
+  const ver = await getCurrentVersion();
+  if ($("app-version-badge")) {
+    $("app-version-badge").textContent = `v${ver}`;
+  }
+  if ($("st-update-reminders")) {
+    $("st-update-reminders").checked = !isDontRemindEnabled();
+  }
+}
+
+function showUpdatePopup(info) {
+  if (!updateDialog || !info?.updateAvailable) return;
+  $("update-title").textContent = info.title || "Update Available";
+  $("update-version-pill").textContent = `v${info.currentVersion} → v${info.latestVersion}`;
+  $("update-notes").textContent = info.notes || "";
+  $("update-dont-remind").checked = isDontRemindEnabled();
+  pendingUpdateUrl = info.downloadUrl || info.releaseUrl;
+  if (!updateDialog.open) {
+    updateDialog.showModal();
+  }
+}
+
+async function checkAndPromptUpdate(manual = false) {
+  try {
+    const info = await checkForUpdate({ manual });
+    if (info.updateAvailable) {
+      showUpdatePopup(info);
+    } else if (manual) {
+      showToast(`You're on the latest version (v${info.currentVersion})`);
+    }
+  } catch (err) {
+    if (manual) {
+      showToast(err.message || "Could not check for updates", true);
+    }
+  }
+}
+
+function persistUpdateReminderBox() {
+  const dontRemind = Boolean($("update-dont-remind")?.checked);
+  setDontRemind(dontRemind);
+  if ($("st-update-reminders")) {
+    $("st-update-reminders").checked = !dontRemind;
+  }
+}
+
+$("update-later-btn")?.addEventListener("click", () => {
+  persistUpdateReminderBox();
+  updateDialog?.close();
+});
+
+$("update-now-btn")?.addEventListener("click", async () => {
+  persistUpdateReminderBox();
+  updateDialog?.close();
+  await openReleaseUrl(pendingUpdateUrl);
+});
+
+updateDialog?.addEventListener("click", (e) => {
+  if (e.target === updateDialog) {
+    persistUpdateReminderBox();
+    updateDialog.close();
+  }
+});
+
+$("st-update-reminders")?.addEventListener("change", (e) => {
+  setDontRemind(!e.target.checked);
+  showToast(e.target.checked ? "Update reminders enabled" : "Update reminders muted");
+});
+
+$("check-updates-btn")?.addEventListener("click", () => checkAndPromptUpdate(true));
 
 bootstrap();

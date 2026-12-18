@@ -712,6 +712,23 @@
                   <button type="button" id="import-replace-btn" class="btn btn-ghost btn-sm danger-text">Import (Replace)</button>
                 </div>
               </article>
+
+              <article class="card stack-md">
+                <div class="card-head" style="margin-bottom:0">
+                  <div>
+                    <h3>App Updates</h3>
+                    <p class="muted small">Check GitHub Releases for newer Linux &amp; Android builds.</p>
+                  </div>
+                  <span id="app-version-badge" class="pill-badge">v0.3.0</span>
+                </div>
+                <label class="checkbox-row">
+                  <input id="st-update-reminders" type="checkbox" checked />
+                  <span>Remind me when a new update is available</span>
+                </label>
+                <div class="btn-row">
+                  <button type="button" id="check-updates-btn" class="btn btn-ghost btn-sm">Check for Updates</button>
+                </div>
+              </article>
             </div>
           </div>
         </section>
@@ -911,6 +928,28 @@
       <div class="modal-actions">
         <button type="button" id="confirm-cancel" class="btn btn-ghost">Cancel</button>
         <button type="button" id="confirm-delete" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- In-App Update Available Dialog -->
+  <dialog id="update-dialog" class="modal">
+    <div class="modal-card stack-md">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">New Release</span>
+          <h3 id="update-title">Update Available</h3>
+        </div>
+        <span id="update-version-pill" class="pill-badge">v0.3.0 → v0.4.0</span>
+      </div>
+      <p id="update-notes" class="muted small" style="white-space:pre-line"></p>
+      <label class="checkbox-row">
+        <input id="update-dont-remind" type="checkbox" />
+        <span>Don't remind me again</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="update-later-btn" class="btn btn-ghost">Later</button>
+        <button type="button" id="update-now-btn" class="btn btn-primary">Download Update</button>
       </div>
     </div>
   </dialog>

@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "Building PulseTrack native Linux packages (AppImage, DEB, RPM)..."
+echo "Applying shared PulseTrack icon and building native Linux packages..."
+cargo tauri icon src-tauri/icons/icon.png
 cargo tauri build
 
 echo "Generated Linux installers:"
