@@ -8,3 +8,5 @@
 !.env.example
 .netlify
 node_modules
+__pycache__/
+*.pyc

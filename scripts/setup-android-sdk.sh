@@ -23,7 +23,7 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 
 echo "Accepting Android SDK licenses and installing Platform 35 + NDK $NDK_VERSION..."
 yes | sdkmanager --licenses >/dev/null || true
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;$NDK_VERSION"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0" "ndk;$NDK_VERSION"
 
 echo "Adding Rust Android cross-compilation targets..."
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android

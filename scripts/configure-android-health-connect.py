@@ -21,8 +21,7 @@ MAIN_ACTIVITY = (
 
 def patch_gradle():
     text = GRADLE_FILE.read_text(encoding="utf-8")
-    text = re.sub(r"compileSdk\s*=\s*\d+", "compileSdk = 35", text)
-    text = re.sub(r"targetSdk\s*=\s*\d+", "targetSdk = 35", text)
+    text = re.sub(r"compileSdk\s*=\s*\d+", "compileSdk = 36", text)
     text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 26", text)
 
     hc_dep = 'implementation("androidx.health.connect:connect-client:1.1.0")'
