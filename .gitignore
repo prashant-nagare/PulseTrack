@@ -1,0 +1,8 @@
+/target
+/data
+*.ndjson
+.env
+.env.*
+!.env.example
+.netlify
+node_modules

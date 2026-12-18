@@ -1,0 +1,17 @@
+{
+  "name": "Health Tracker",
+  "short_name": "HealthTrack",
+  "description": "Private, encrypted multi-device health, weight & calorie deficit tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b111a",
+  "theme_color": "#14b8a6",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
