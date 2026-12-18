@@ -149,7 +149,10 @@ Click **Deploy to Netlify** above (or connect your forked/cloned repo in the Net
 
 ## 3. Native Linux & Android Apps (Tauri v2)
 
-PulseTrack ships with a **Tauri v2** native wrapper (`src-tauri/`) that embeds the UI and vendored Apache ECharts offline while syncing encrypted health logs directly with your Netlify backend (`https://mypulsetrack.netlify.app` by default, editable at login or in **Goals & Data**). Includes an offline mutation queue (`POST /api/sync`) so logs recorded offline automatically merge when back online.
+PulseTrack ships with a **Tauri v2** native wrapper (`src-tauri/`) offering two storage modes right from the welcome screen (switchable anytime under **Goals & Data**):
+
+- **Cloud Sync Mode**: Syncs encrypted logs across Linux, Android, and Web via your Netlify backend (`https://mypulsetrack.netlify.app` by default), with an offline queue and `POST /api/sync` merge.
+- **Local Only (On-Device) Mode**: Runs the embedded Rust `health_core.wasm` engine directly on-device and saves `profile.json` + `logs.ndjson` into your local app data folder — **zero server, login, or internet required**.
 
 ### Option A: Build Automatically on GitHub Actions (Zero Local SDKs)
 Trigger the **`Build Native Apps (Linux & Android)`** workflow in the GitHub **Actions** tab (or push a tag like `v0.1.0`) to download ready-to-install:

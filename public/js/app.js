@@ -129,18 +129,57 @@ function reRenderCharts() {
 
 function updateSyncBadge() {
   const btn = $("sync-status-btn");
-  if (!btn) return;
-  const pending = api.getPendingSyncCount();
-  if (!navigator.onLine) {
-    btn.textContent = pending > 0 ? `Offline (${pending})` : "Offline";
-  } else if (pending > 0) {
-    btn.textContent = `Sync (${pending})`;
-  } else {
-    btn.textContent = "Synced";
+  const local = api.isLocalMode();
+  if (btn) {
+    if (local) {
+      btn.textContent = "Local Storage";
+    } else {
+      const pending = api.getPendingSyncCount();
+      if (!navigator.onLine) {
+        btn.textContent = pending > 0 ? `Offline (${pending})` : "Offline";
+      } else if (pending > 0) {
+        btn.textContent = `Sync (${pending})`;
+      } else {
+        btn.textContent = "Synced";
+      }
+    }
+  }
+  const logoutText = local ? "Switch Mode" : "Sign Out";
+  if ($("logout-btn")) $("logout-btn").textContent = logoutText;
+  if ($("onb-logout-btn")) $("onb-logout-btn").textContent = logoutText;
+
+  if ($("st-mode-badge")) {
+    $("st-mode-badge").textContent = local ? "Local On-Device" : "Cloud Sync";
+  }
+  if ($("st-cloud-controls")) {
+    $("st-cloud-controls").classList.toggle("hidden", local);
+  }
+  if ($("switch-storage-mode-btn")) {
+    $("switch-storage-mode-btn").textContent = local
+      ? "Switch to Cloud Sync (Login)"
+      : "Switch to Local Only Mode";
   }
 }
 
+function applyAuthModeUi(mode) {
+  const clean = api.setStorageMode(mode);
+  const local = clean === "local";
+  document.querySelectorAll("#storage-mode-tabs .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === clean);
+  });
+  $("local-mode-panel")?.classList.toggle("hidden", !local);
+  $("login-form")?.classList.toggle("hidden", local);
+  if (local) {
+    $("auth-unconfigured-banner")?.classList.add("hidden");
+  }
+  updateSyncBadge();
+}
+
 async function runSync(silent = false) {
+  if (api.isLocalMode()) {
+    if (!silent) switchView("goals");
+    return;
+  }
   try {
     updateSyncBadge();
     const res = await api.syncOfflineQueue(todayLocalDate());
@@ -164,9 +203,37 @@ async function runSync(silent = false) {
   }
 }
 
+async function enterAuthenticatedFlow() {
+  const status = await api.authStatus();
+  state.auth = status;
+
+  if (!api.isLocalMode() && !status.configured) {
+    $("auth-unconfigured-banner").classList.remove("hidden");
+    showShell("login-view");
+    return;
+  }
+  if (!api.isLocalMode() && !status.authenticated) {
+    showShell("login-view");
+    return;
+  }
+  if (!status.has_profile) {
+    initOnboardingDefaults();
+    showShell("onboarding-view");
+    await refreshOnboardingPreview();
+    return;
+  }
+  if (!api.isLocalMode() && api.getPendingSyncCount() > 0 && navigator.onLine) {
+    await runSync(true);
+  }
+  await loadDashboard();
+  showShell("app-shell");
+  switchView("dashboard");
+}
+
 async function bootstrap() {
   applyTheme(state.theme);
   applyUnits(state.unitSystem);
+  applyAuthModeUi(api.getStorageMode());
 
   if (api.isNativeApp()) {
     $("native-server-wrap")?.classList.remove("hidden");
@@ -180,33 +247,7 @@ async function bootstrap() {
   updateSyncBadge();
 
   try {
-    const status = await api.authStatus();
-    state.auth = status;
-
-    if (!status.configured) {
-      $("auth-unconfigured-banner").classList.remove("hidden");
-      showShell("login-view");
-      return;
-    }
-
-    if (!status.authenticated) {
-      showShell("login-view");
-      return;
-    }
-
-    if (!status.has_profile) {
-      initOnboardingDefaults();
-      showShell("onboarding-view");
-      await refreshOnboardingPreview();
-      return;
-    }
-
-    if (api.getPendingSyncCount() > 0 && navigator.onLine) {
-      await runSync(true);
-    }
-    await loadDashboard();
-    showShell("app-shell");
-    switchView("dashboard");
+    await enterAuthenticatedFlow();
   } catch (err) {
     showShell("login-view");
     showToast(err.message || "Connection error", true);
@@ -214,6 +255,37 @@ async function bootstrap() {
 }
 
 /* ==================== LOGIN ==================== */
+document.querySelectorAll("#storage-mode-tabs .seg-btn").forEach((btn) =>
+  btn.addEventListener("click", () => applyAuthModeUi(btn.dataset.mode))
+);
+
+$("local-open-btn")?.addEventListener("click", async () => {
+  applyAuthModeUi("local");
+  try {
+    await enterAuthenticatedFlow();
+  } catch (err) {
+    showToast(err.message || "Failed to start local mode", true);
+  }
+});
+
+$("switch-storage-mode-btn")?.addEventListener("click", async () => {
+  const next = api.isLocalMode() ? "cloud" : "local";
+  applyAuthModeUi(next);
+  state.profile = null;
+  state.dashboard = null;
+  state.logs = [];
+  if (next === "cloud") {
+    try {
+      await enterAuthenticatedFlow();
+    } catch {
+      showShell("login-view");
+    }
+  } else {
+    await enterAuthenticatedFlow();
+    showToast("Switched to Local On-Device storage");
+  }
+});
+
 $("toggle-pw-vis").addEventListener("click", () => {
   const input = $("login-password");
   const isPw = input.type === "password";
@@ -257,6 +329,7 @@ async function handleLogout() {
   state.profile = null;
   state.dashboard = null;
   state.logs = [];
+  applyAuthModeUi(api.getStorageMode());
   showShell("login-view");
 }
 

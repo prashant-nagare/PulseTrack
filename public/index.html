@@ -34,9 +34,24 @@
         </div>
       </div>
 
+      <div class="segmented" id="storage-mode-tabs" role="tablist" style="width:100%">
+        <button type="button" class="seg-btn active" data-mode="cloud" style="flex:1">Cloud Sync</button>
+        <button type="button" class="seg-btn" data-mode="local" style="flex:1">Local Only (On-Device)</button>
+      </div>
+
       <div id="auth-unconfigured-banner" class="alert-box warning hidden">
         <strong>Server Credentials Not Configured</strong>
-        <p>Run <code>cargo run -p server -- init-auth --write-env</code> locally, or configure <code>HEALTH_USER</code>, <code>HEALTH_PASSWORD_HASH</code>, and <code>SESSION_SECRET</code> in Netlify Environment Variables.</p>
+        <p>Run <code>cargo run -p server -- init-auth --write-env</code> locally, or configure <code>HEALTH_USER</code>, <code>HEALTH_PASSWORD_HASH</code>, and <code>SESSION_SECRET</code> in Netlify Environment Variables — or switch to <strong>Local Only</strong> above.</p>
+      </div>
+
+      <div id="local-mode-panel" class="stack-md hidden">
+        <div class="alert-box" style="background:var(--accent-soft);border-color:rgba(20,184,166,0.35);">
+          <strong>100% Private On-Device Storage</strong>
+          <p class="muted small" style="margin-top:0.35rem">Stores <code>profile.json</code> and <code>logs.ndjson</code> locally on this device using the embedded Rust WASM engine — no cloud server or account needed.</p>
+        </div>
+        <button type="button" id="local-open-btn" class="btn btn-primary btn-full">
+          Open Local Tracker →
+        </button>
       </div>
 
       <form id="login-form" class="stack-md" autocomplete="on">
@@ -656,15 +671,25 @@
 
             <div class="stack-md">
               <article class="card stack-md">
-                <h3>Cloud Sync Server</h3>
-                <p class="muted small">Native Linux &amp; Android apps sync encrypted logs with your Netlify instance.</p>
-                <div class="field">
-                  <label for="st-server-url">Netlify URL</label>
-                  <input id="st-server-url" type="url" placeholder="https://mypulsetrack.netlify.app" />
+                <div class="card-head" style="margin-bottom:0">
+                  <div>
+                    <h3>Storage &amp; Sync Mode</h3>
+                    <p id="st-mode-desc" class="muted small">Choose between Netlify Cloud Sync or 100% Local On-Device text storage.</p>
+                  </div>
+                  <span id="st-mode-badge" class="pill-badge">Cloud Sync</span>
+                </div>
+                <div id="st-cloud-controls" class="stack-md">
+                  <div class="field">
+                    <label for="st-server-url">Netlify URL</label>
+                    <input id="st-server-url" type="url" placeholder="https://mypulsetrack.netlify.app" />
+                  </div>
+                  <div class="btn-row">
+                    <button type="button" id="save-server-url-btn" class="btn btn-ghost btn-sm">Save Server URL</button>
+                    <button type="button" id="manual-sync-btn" class="btn btn-primary btn-sm">Sync Now</button>
+                  </div>
                 </div>
                 <div class="btn-row">
-                  <button type="button" id="save-server-url-btn" class="btn btn-ghost btn-sm">Save Server URL</button>
-                  <button type="button" id="manual-sync-btn" class="btn btn-primary btn-sm">Sync Now</button>
+                  <button type="button" id="switch-storage-mode-btn" class="btn btn-ghost btn-sm">Switch to Local Only Mode</button>
                 </div>
               </article>
 
