@@ -87,7 +87,7 @@
       </header>
 
       <div class="onboarding-grid">
-        <form id="onboarding-form" class="card stack-lg">
+        <form id="onboarding-form" class="card stack-lg" novalidate>
           <div class="step-pills" role="tablist">
             <button type="button" class="step-pill active" data-step="1">1. Body Basics</button>
             <button type="button" class="step-pill" data-step="2">2. Goal &amp; Timeline</button>
@@ -99,7 +99,7 @@
             <div class="form-grid">
               <div class="field">
                 <label for="ob-name">Your Name</label>
-                <input id="ob-name" type="text" required placeholder="Alex" />
+                <input id="ob-name" type="text" required value="Alex" placeholder="Alex" />
               </div>
               <div class="field">
                 <label for="ob-age">Age (years)</label>
@@ -125,18 +125,18 @@
               </div>
               <div class="field" id="ob-height-metric-wrap">
                 <label for="ob-height-cm">Height (cm)</label>
-                <input id="ob-height-cm" type="number" step="0.5" min="50" max="260" value="175" />
+                <input id="ob-height-cm" type="number" step="any" min="50" max="260" value="175" />
               </div>
               <div class="field hidden" id="ob-height-imp-wrap">
                 <label>Height (ft / in)</label>
                 <div class="dual-input">
                   <input id="ob-height-ft" type="number" min="2" max="8" value="5" aria-label="Feet" />
-                  <input id="ob-height-in" type="number" min="0" max="11.5" step="0.5" value="9" aria-label="Inches" />
+                  <input id="ob-height-in" type="number" min="0" max="11.9" step="any" value="9" aria-label="Inches" />
                 </div>
               </div>
               <div class="field">
                 <label for="ob-start-weight" id="ob-start-weight-label">Current Weight (kg)</label>
-                <input id="ob-start-weight" type="number" step="0.1" min="20" max="800" required value="82" />
+                <input id="ob-start-weight" type="number" step="any" min="20" max="800" required value="82" />
               </div>
             </div>
             <div class="wizard-actions">
@@ -159,7 +159,7 @@
               </div>
               <div class="field">
                 <label for="ob-goal-weight" id="ob-goal-weight-label">Goal Weight (kg)</label>
-                <input id="ob-goal-weight" type="number" step="0.1" min="20" max="800" required value="74" />
+                <input id="ob-goal-weight" type="number" step="any" min="20" max="800" required value="74" />
               </div>
               <div class="field">
                 <label for="ob-start-date">Start Date</label>
@@ -181,23 +181,23 @@
             <div class="form-grid">
               <div class="field">
                 <label for="ob-water">Daily Water Target (L)</label>
-                <input id="ob-water" type="number" step="0.1" min="0.5" max="10" value="2.5" />
+                <input id="ob-water" type="number" step="any" min="0.5" max="10" value="2.5" />
               </div>
               <div class="field">
                 <label for="ob-steps">Daily Steps Target</label>
-                <input id="ob-steps" type="number" step="500" min="1000" max="50000" value="8000" />
+                <input id="ob-steps" type="number" step="any" min="1000" max="50000" value="8000" />
               </div>
               <div class="field">
                 <label for="ob-sleep">Daily Sleep Target (hrs)</label>
-                <input id="ob-sleep" type="number" step="0.5" min="4" max="14" value="7.5" />
+                <input id="ob-sleep" type="number" step="any" min="4" max="14" value="7.5" />
               </div>
               <div class="field">
                 <label for="ob-protein">Daily Protein Target (g)</label>
-                <input id="ob-protein" type="number" step="5" min="20" max="400" value="130" />
+                <input id="ob-protein" type="number" step="any" min="20" max="400" value="130" />
               </div>
               <div class="field">
                 <label for="ob-waist" id="ob-waist-label">Goal Waist (cm, optional)</label>
-                <input id="ob-waist" type="number" step="0.5" min="20" max="200" placeholder="Optional" />
+                <input id="ob-waist" type="number" step="any" min="20" max="200" placeholder="Optional" />
               </div>
               <div class="field">
                 <label for="ob-custom-label">Custom Target Note (optional)</label>
@@ -207,7 +207,7 @@
             <div id="ob-error" class="alert-box danger hidden"></div>
             <div class="wizard-actions">
               <button type="button" class="btn btn-ghost" data-prev-step="2">← Back</button>
-              <button type="submit" class="btn btn-primary">Save Targets &amp; Open Dashboard</button>
+              <button type="submit" id="ob-submit-btn" class="btn btn-primary">Save Targets &amp; Open Dashboard</button>
             </div>
           </div>
         </form>
@@ -571,7 +571,7 @@
         <!-- GOALS & SETTINGS VIEW -->
         <section id="view-goals" class="view-section stack-lg hidden">
           <div class="settings-grid">
-            <form id="settings-profile-form" class="card stack-md">
+            <form id="settings-profile-form" class="card stack-md" novalidate>
               <h3>Edit Profile &amp; Targets</h3>
               <div class="form-grid">
                 <div class="field">
@@ -602,7 +602,7 @@
                 </div>
                 <div class="field">
                   <label for="st-height-cm">Height (cm)</label>
-                  <input id="st-height-cm" type="number" step="0.5" min="50" max="260" required />
+                  <input id="st-height-cm" type="number" step="any" min="50" max="260" required />
                 </div>
                 <div class="field">
                   <label for="st-goal-type">Goal Type</label>
@@ -615,11 +615,11 @@
                 </div>
                 <div class="field">
                   <label for="st-start-weight" id="st-start-weight-label">Start Weight (kg)</label>
-                  <input id="st-start-weight" type="number" step="0.1" required />
+                  <input id="st-start-weight" type="number" step="any" required />
                 </div>
                 <div class="field">
                   <label for="st-goal-weight" id="st-goal-weight-label">Goal Weight (kg)</label>
-                  <input id="st-goal-weight" type="number" step="0.1" required />
+                  <input id="st-goal-weight" type="number" step="any" required />
                 </div>
                 <div class="field">
                   <label for="st-start-date">Start Date</label>
@@ -631,19 +631,19 @@
                 </div>
                 <div class="field">
                   <label for="st-water">Water Target (L)</label>
-                  <input id="st-water" type="number" step="0.1" />
+                  <input id="st-water" type="number" step="any" />
                 </div>
                 <div class="field">
                   <label for="st-steps">Steps Target</label>
-                  <input id="st-steps" type="number" step="500" />
+                  <input id="st-steps" type="number" step="any" />
                 </div>
                 <div class="field">
                   <label for="st-sleep">Sleep Target (hrs)</label>
-                  <input id="st-sleep" type="number" step="0.5" />
+                  <input id="st-sleep" type="number" step="any" />
                 </div>
                 <div class="field">
                   <label for="st-protein">Protein Target (g)</label>
-                  <input id="st-protein" type="number" step="5" />
+                  <input id="st-protein" type="number" step="any" />
                 </div>
               </div>
               <button type="submit" class="btn btn-primary">Update Targets</button>
@@ -695,7 +695,7 @@
 
   <!-- Quick-Log Modal -->
   <dialog id="log-dialog" class="modal">
-    <form id="log-form" class="modal-card stack-md" method="dialog">
+    <form id="log-form" class="modal-card stack-md" method="dialog" novalidate>
       <div class="modal-head">
         <h3 id="log-modal-title">Add Health Log</h3>
         <button type="button" id="close-log-dialog" class="icon-btn" aria-label="Close">✕</button>
@@ -721,11 +721,11 @@
       <div id="log-fields-weight" class="cat-fields form-grid">
         <div class="field">
           <label for="lf-weight" id="lf-weight-label">Weight (kg)</label>
-          <input id="lf-weight" type="number" step="0.1" inputmode="decimal" placeholder="79.5" />
+          <input id="lf-weight" type="number" step="any" inputmode="decimal" placeholder="79.5" />
         </div>
         <div class="field">
           <label for="lf-bodyfat">Body Fat % (optional)</label>
-          <input id="lf-bodyfat" type="number" step="0.1" min="2" max="75" inputmode="decimal" placeholder="18.5" />
+          <input id="lf-bodyfat" type="number" step="any" min="2" max="75" inputmode="decimal" placeholder="18.5" />
         </div>
         <div class="field">
           <label for="lf-weigh-time">Time of Day</label>
@@ -775,21 +775,21 @@
         </div>
         <div class="field">
           <label for="lf-steps">Steps</label>
-          <input id="lf-steps" type="number" step="100" min="0" inputmode="numeric" placeholder="8500" />
+          <input id="lf-steps" type="number" step="any" min="0" inputmode="numeric" placeholder="8500" />
         </div>
       </div>
 
       <div id="log-fields-water" class="cat-fields form-grid hidden">
         <div class="field">
           <label for="lf-water-ml">Water (ml)</label>
-          <input id="lf-water-ml" type="number" step="50" min="1" inputmode="numeric" placeholder="500" />
+          <input id="lf-water-ml" type="number" step="any" min="1" inputmode="numeric" placeholder="500" />
         </div>
       </div>
 
       <div id="log-fields-sleep" class="cat-fields form-grid hidden">
         <div class="field">
           <label for="lf-sleep-hrs">Sleep Hours</label>
-          <input id="lf-sleep-hrs" type="number" step="0.25" min="0.5" max="24" inputmode="decimal" placeholder="7.5" />
+          <input id="lf-sleep-hrs" type="number" step="any" min="0.5" max="24" inputmode="decimal" placeholder="7.5" />
         </div>
         <div class="field">
           <label for="lf-sleep-qual">Quality (1–5)</label>
@@ -806,19 +806,19 @@
       <div id="log-fields-measurement" class="cat-fields form-grid hidden">
         <div class="field">
           <label for="lf-waist">Waist (cm)</label>
-          <input id="lf-waist" type="number" step="0.5" inputmode="decimal" />
+          <input id="lf-waist" type="number" step="any" inputmode="decimal" />
         </div>
         <div class="field">
           <label for="lf-chest">Chest (cm)</label>
-          <input id="lf-chest" type="number" step="0.5" inputmode="decimal" />
+          <input id="lf-chest" type="number" step="any" inputmode="decimal" />
         </div>
         <div class="field">
           <label for="lf-hips">Hips (cm)</label>
-          <input id="lf-hips" type="number" step="0.5" inputmode="decimal" />
+          <input id="lf-hips" type="number" step="any" inputmode="decimal" />
         </div>
         <div class="field">
           <label for="lf-arms">Arms (cm)</label>
-          <input id="lf-arms" type="number" step="0.5" inputmode="decimal" />
+          <input id="lf-arms" type="number" step="any" inputmode="decimal" />
         </div>
       </div>
 

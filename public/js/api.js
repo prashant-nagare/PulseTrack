@@ -14,7 +14,12 @@ async function request(path, options = {}) {
     : await res.text();
 
   if (!res.ok) {
-    const msg = typeof data === "object" && data?.error ? data.error : `Request failed (${res.status})`;
+    const msg =
+      typeof data === "object" && data?.error
+        ? data.error
+        : typeof data === "string" && data.trim()
+          ? data.trim()
+          : `Request failed (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     throw err;

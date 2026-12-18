@@ -265,16 +265,27 @@ function readOnboardingProfile() {
 
   const numOrNull = (id) => {
     const v = $(id).value.trim();
-    return v === "" ? null : Number(v);
+    if (v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
   };
+  const intOrNull = (id) => {
+    const n = numOrNull(id);
+    return n === null ? null : Math.round(n);
+  };
+  const safeWeight = (id) => {
+    const w = weightFromInput($(id).value, state.unitSystem);
+    return Number.isFinite(w) ? Number(w.toFixed(2)) : NaN;
+  };
+  const rawAge = Number($("ob-age").value);
 
   return {
     name: $("ob-name").value.trim() || "Me",
-    age: Number($("ob-age").value),
+    age: Number.isFinite(rawAge) ? Math.round(rawAge) : NaN,
     sex: $("ob-sex").value,
-    height_cm,
-    start_weight_kg: Number(weightFromInput($("ob-start-weight").value, state.unitSystem).toFixed(2)),
-    goal_weight_kg: Number(weightFromInput($("ob-goal-weight").value, state.unitSystem).toFixed(2)),
+    height_cm: Number.isFinite(height_cm) ? Number(height_cm.toFixed(1)) : NaN,
+    start_weight_kg: safeWeight("ob-start-weight"),
+    goal_weight_kg: safeWeight("ob-goal-weight"),
     start_date: $("ob-start-date").value,
     target_date: $("ob-target-date").value,
     activity_level: $("ob-activity").value,
@@ -282,7 +293,7 @@ function readOnboardingProfile() {
     unit_system: state.unitSystem,
     custom_targets: {
       daily_water_l: numOrNull("ob-water"),
-      daily_steps: numOrNull("ob-steps"),
+      daily_steps: intOrNull("ob-steps"),
       daily_sleep_hrs: numOrNull("ob-sleep"),
       daily_protein_g: numOrNull("ob-protein"),
       goal_waist_cm: numOrNull("ob-waist"),
@@ -293,10 +304,36 @@ function readOnboardingProfile() {
   };
 }
 
+function validateOnboardingClient(p) {
+  if (!Number.isFinite(p.age) || p.age < 10 || p.age > 120) {
+    return { step: 1, msg: "Please enter a valid age between 10 and 120." };
+  }
+  if (!Number.isFinite(p.height_cm) || p.height_cm < 50 || p.height_cm > 260) {
+    return { step: 1, msg: "Please enter a valid height (50–260 cm)." };
+  }
+  if (!Number.isFinite(p.start_weight_kg) || p.start_weight_kg < 20 || p.start_weight_kg > 400) {
+    return { step: 1, msg: "Please enter a valid current weight." };
+  }
+  if (!Number.isFinite(p.goal_weight_kg) || p.goal_weight_kg < 20 || p.goal_weight_kg > 400) {
+    return { step: 2, msg: "Please enter a valid goal weight." };
+  }
+  if (!p.start_date || !p.target_date) {
+    return { step: 2, msg: "Please select both start date and target date." };
+  }
+  if (p.target_date < p.start_date) {
+    return { step: 2, msg: "Target date cannot be before start date." };
+  }
+  if (p.target_date === p.start_date && p.goal_type !== "maintain" && p.goal_type !== "recomp") {
+    return { step: 2, msg: "Target date must be after start date." };
+  }
+  return null;
+}
+
 let previewTimer = null;
 async function refreshOnboardingPreview() {
   try {
     const profile = readOnboardingProfile();
+    if (validateOnboardingClient(profile)) return;
     const { preview } = await api.previewProfile(profile);
     $("prev-tdee").textContent = `${preview.tdee} kcal`;
     if (preview.planned_daily_deficit >= 0) {
@@ -329,17 +366,41 @@ $("onboarding-form").addEventListener("input", () => {
 
 $("onboarding-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("ob-error").classList.add("hidden");
+  const errEl = $("ob-error");
+  errEl.classList.add("hidden");
+
+  const profile = readOnboardingProfile();
+  const clientErr = validateOnboardingClient(profile);
+  if (clientErr) {
+    setWizardStep(clientErr.step);
+    errEl.textContent = clientErr.msg;
+    errEl.classList.remove("hidden");
+    showToast(clientErr.msg, true);
+    return;
+  }
+
+  const submitBtn = $("ob-submit-btn");
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Saving…";
+  }
+
   try {
-    const profile = readOnboardingProfile();
     await api.saveProfile(profile);
     await loadDashboard();
     showShell("app-shell");
     switchView("dashboard");
     showToast("Targets saved! Welcome to PulseTrack.");
   } catch (err) {
-    $("ob-error").textContent = err.message;
-    $("ob-error").classList.remove("hidden");
+    const msg = err?.message || "Failed to save targets";
+    errEl.textContent = msg;
+    errEl.classList.remove("hidden");
+    showToast(msg, true);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Save Targets & Open Dashboard";
+    }
   }
 });
 
@@ -586,7 +647,7 @@ $("log-form").addEventListener("submit", async (e) => {
     entry.exercise_name = strOrNull("lf-ex-name");
     entry.duration_min = numOrNull("lf-ex-dur");
     entry.calories_burned = numOrNull("lf-ex-burn");
-    entry.steps = numOrNull("lf-steps");
+    entry.steps = numOrNull("lf-steps") === null ? null : Math.round(numOrNull("lf-steps"));
   } else if (cat === "water") {
     entry.water_ml = numOrNull("lf-water-ml");
   } else if (cat === "sleep") {
@@ -806,12 +867,18 @@ $("settings-profile-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const numOrNull = (id) => {
     const v = $(id).value.trim();
-    return v === "" ? null : Number(v);
+    if (v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const intOrNull = (id) => {
+    const n = numOrNull(id);
+    return n === null ? null : Math.round(n);
   };
   const updated = {
     ...state.profile,
-    name: $("st-name").value.trim(),
-    age: Number($("st-age").value),
+    name: $("st-name").value.trim() || "Me",
+    age: Math.round(Number($("st-age").value)),
     sex: $("st-sex").value,
     activity_level: $("st-activity").value,
     height_cm: Number($("st-height-cm").value),
@@ -824,7 +891,7 @@ $("settings-profile-form").addEventListener("submit", async (e) => {
     custom_targets: {
       ...(state.profile?.custom_targets || {}),
       daily_water_l: numOrNull("st-water"),
-      daily_steps: numOrNull("st-steps"),
+      daily_steps: intOrNull("st-steps"),
       daily_sleep_hrs: numOrNull("st-sleep"),
       daily_protein_g: numOrNull("st-protein"),
     },
